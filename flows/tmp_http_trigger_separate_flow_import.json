@@ -1,0 +1,83 @@
+[
+  {
+    "id": "b6d9b7b8f0d24f01",
+    "type": "tab",
+    "label": "tmp-http-trigger-intel",
+    "disabled": false,
+    "info": "Temporary HTTP trigger flow. Receives HTTP request, forwards event to daily-competitor-intel-v3-cron via Send To Agent, and returns 202 immediately.",
+    "env": []
+  },
+  {
+    "id": "cb5d3fb8f29a4b55",
+    "type": "http in",
+    "z": "b6d9b7b8f0d24f01",
+    "name": "tmpHttpTriggerIn",
+    "url": "/run-competitor-intel-now",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 180,
+    "y": 140,
+    "wires": [
+      [
+        "d8b9f0477d424f76"
+      ]
+    ]
+  },
+  {
+    "id": "d8b9f0477d424f76",
+    "type": "function",
+    "z": "b6d9b7b8f0d24f01",
+    "name": "buildForwardAndResponse",
+    "func": "const now = new Date();\n\nconst forwardMsg = RED.util.cloneMessage(msg);\nforwardMsg.trigger = {\n  source: \"http-proxy\",\n  requested_at: now.toISOString(),\n  force_run: true\n};\nforwardMsg.payload = {\n  source: \"http-proxy\",\n  requested_at: now.toISOString(),\n  force_run: true\n};\n\nconst responseMsg = RED.util.cloneMessage(msg);\nresponseMsg.statusCode = 202;\nresponseMsg.headers = {\n  \"content-type\": \"application/json\"\n};\nresponseMsg.payload = {\n  accepted: true,\n  forwarded_to: \"daily-competitor-intel-v3-cron\",\n  requested_at: now.toISOString()\n};\n\nreturn [forwardMsg, responseMsg];",
+    "outputs": 2,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 460,
+    "y": 140,
+    "wires": [
+      [
+        "a55d88d27f45485c"
+      ],
+      [
+        "a9c2f5c9e6f54c5a"
+      ]
+    ]
+  },
+  {
+    "id": "a55d88d27f45485c",
+    "type": "send-to-agent",
+    "z": "b6d9b7b8f0d24f01",
+    "name": "forwardToDailyCronAgent",
+    "nativeObjectConfig": "default-native-object-config",
+    "agentId": "daily-competitor-intel-v3-cron",
+    "agentIdType": "agent",
+    "key": "",
+    "keyType": "str",
+    "property": "payload",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 760,
+    "y": 100,
+    "wires": [
+      []
+    ]
+  },
+  {
+    "id": "a9c2f5c9e6f54c5a",
+    "type": "http response",
+    "z": "b6d9b7b8f0d24f01",
+    "name": "tmpHttpTriggerResponse",
+    "statusCode": "",
+    "headers": {},
+    "x": 760,
+    "y": 180,
+    "wires": []
+  }
+]

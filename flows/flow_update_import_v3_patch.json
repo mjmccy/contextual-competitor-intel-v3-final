@@ -1,0 +1,220 @@
+[
+  {
+    "id": "1db7b4e6dceeb3ae",
+    "type": "function",
+    "z": "69379cc8bf7a4c34",
+    "name": "initRunContext",
+    "func": "// Build one canonical run context.\nconst tz =\n  (typeof env !== \"undefined\" &&\n    typeof env.get === \"function\" &&\n    env.get(\"REPORT_TIMEZONE\")) ||\n  \"America/Los_Angeles\";\n\nfunction toLocalDateYYYYMMDD(date, timeZone) {\n  const parts = new Intl.DateTimeFormat(\"en-CA\", {\n    timeZone,\n    year: \"numeric\",\n    month: \"2-digit\",\n    day: \"2-digit\"\n  }).formatToParts(date);\n\n  const year = parts.find((p) => p.type === \"year\").value;\n  const month = parts.find((p) => p.type === \"month\").value;\n  const day = parts.find((p) => p.type === \"day\").value;\n  return year + \"-\" + month + \"-\" + day;\n}\n\nconst now = new Date();\nconst reportDate = toLocalDateYYYYMMDD(now, tz);\nconst triggerSource = (msg.trigger && msg.trigger.source) || \"scheduled\";\nconst forceRun = !!(msg.trigger && msg.trigger.force_run);\n\nconst baseRunKey = reportDate + \":competitor-intel\";\nconst runKey = forceRun ? baseRunKey + \":\" + now.getTime() : baseRunKey;\n\nmsg.run = {\n  trigger_type: triggerSource,\n  force_run: forceRun,\n  timezone: tz,\n  started_at: now.toISOString(),\n  report_date: reportDate,\n  run_key: runKey,\n  companies: [\"Retool\", \"Bubble\", \"n8n\", \"OutSystems\", \"Zapier\"],\n  window_hours: 24\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 360,
+    "y": 240,
+    "wires": [
+      [
+        "f1a0d8480d1f482b"
+      ]
+    ]
+  },
+  {
+    "id": "f1a0d8480d1f482b",
+    "type": "log-tap",
+    "z": "69379cc8bf7a4c34",
+    "name": "logRunStart",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "run",
+    "outputPropertyType": "msg",
+    "x": 570,
+    "y": 180,
+    "wires": [
+      [
+        "2651bf17e68e5325"
+      ]
+    ]
+  },
+  {
+    "id": "7b1e544c79f5e2cd",
+    "type": "switch",
+    "z": "69379cc8bf7a4c34",
+    "name": "Switch: idempotency",
+    "property": "alreadySent",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "true",
+        "vt": "jsonata"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 1070,
+    "y": 240,
+    "wires": [
+      [
+        "3fbb9b6a84864f8f"
+      ],
+      [
+        "6431ad626f964179"
+      ]
+    ]
+  },
+  {
+    "id": "3fbb9b6a84864f8f",
+    "type": "log-tap",
+    "z": "69379cc8bf7a4c34",
+    "name": "logIdempotencySkip",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "existingReport",
+    "outputPropertyType": "msg",
+    "x": 1300,
+    "y": 180,
+    "wires": [
+      [
+        "4aeec458463aad47"
+      ]
+    ]
+  },
+  {
+    "id": "6431ad626f964179",
+    "type": "log-tap",
+    "z": "69379cc8bf7a4c34",
+    "name": "logIdempotencyProceed",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "run",
+    "outputPropertyType": "msg",
+    "x": 1310,
+    "y": 320,
+    "wires": [
+      [
+        "eea1c6256308021e"
+      ]
+    ]
+  },
+  {
+    "id": "eea1c6256308021e",
+    "type": "function",
+    "z": "69379cc8bf7a4c34",
+    "name": "buildGenerateInput",
+    "func": "const companies = (msg.run && Array.isArray(msg.run.companies))\n  ? msg.run.companies\n  : [\"Retool\", \"Bubble\", \"n8n\", \"OutSystems\", \"Zapier\"];\n\nconst reportDate = (msg.run && msg.run.report_date)\n  ? msg.run.report_date\n  : new Date().toISOString().slice(0, 10);\n\nconst windowHours =\n  (msg.run && Number.isFinite(Number(msg.run.window_hours)) && Number(msg.run.window_hours) > 0)\n    ? Math.floor(Number(msg.run.window_hours))\n    : 24;\n\nmsg.aiInput = {\n  messages: [\n    {\n      role: \"system\",\n      content:\n        \"You are a competitive intelligence analyst. Use the available tool to gather evidence. \" +\n        \"Do not invent facts. If evidence is weak or missing, mark impact_level as 'none'.\"\n    },\n    {\n      role: \"user\",\n      content:\n        `Report date: ${reportDate}. ` +\n        `Lookback window: ${windowHours} hours. ` +\n        `Companies: ${companies.join(\", \")}. ` +\n        \"Use the tool once per company, then return one finding per company with source_url values when available.\"\n    }\n  ],\n  schema: {\n    type: \"object\",\n    additionalProperties: false,\n    required: [\"report_date\", \"findings\", \"analyst_note\", \"coverage_count\"],\n    properties: {\n      report_date: {\n        type: \"string\",\n        minLength: 1\n      },\n      coverage_count: {\n        type: \"integer\"\n      },\n      analyst_note: {\n        type: \"string\",\n        minLength: 1,\n        maxLength: 1000\n      },\n      findings: {\n        type: \"array\",\n        maxItems: 5,\n        items: {\n          type: \"object\",\n          additionalProperties: false,\n          required: [\n            \"company\",\n            \"headline\",\n            \"change_type\",\n            \"impact_level\",\n            \"summary\",\n            \"source_url\"\n          ],\n          properties: {\n            company: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 60\n            },\n            headline: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 80\n            },\n            change_type: {\n              type: \"string\",\n              enum: [\n                \"product_update\",\n                \"pricing\",\n                \"funding\",\n                \"partnership\",\n                \"leadership\",\n                \"none\",\n                \"other\"\n              ]\n            },\n            impact_level: {\n              type: \"string\",\n              enum: [\"high\", \"medium\", \"low\", \"none\"]\n            },\n            summary: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 300\n            },\n            source_url: {\n              type: \"string\",\n              maxLength: 500\n            }\n          }\n        }\n      }\n    }\n  }\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1110,
+    "y": 320,
+    "wires": [
+      [
+        "543e8abdc0794a76"
+      ]
+    ]
+  },
+  {
+    "id": "543e8abdc0794a76",
+    "type": "ai-generate",
+    "z": "69379cc8bf7a4c34",
+    "name": "generateDigest",
+    "nativeObjectConfig": "default-native-object-config",
+    "aiRouteId": "intel-analyst-route",
+    "aiRouteIdType": "airoute",
+    "property": "aiInput",
+    "propertyType": "msg",
+    "toolsOpt": "",
+    "toolsOptType": "list",
+    "tools": [
+      {
+        "nodeId": "02fe9daff40e2b61",
+        "toolId": "search_competitor_news"
+      }
+    ],
+    "dynamicToolsEnabled": false,
+    "dynamicToolsMode": "include",
+    "dynamicToolsProperty": "",
+    "maxSteps": "8",
+    "maxStepsType": "num",
+    "outputProperty": "ai",
+    "responseProperty": "_response",
+    "requestTimeout": "90000",
+    "retries": 0,
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 1300,
+    "y": 280,
+    "wires": [
+      [
+        "ed1fb2bfb2371d84"
+      ]
+    ]
+  },
+  {
+    "id": "02fe9daff40e2b61",
+    "type": "ai-tool",
+    "z": "69379cc8bf7a4c34",
+    "name": "search_competitor_news",
+    "toolId": "search_competitor_news",
+    "description": "Search recent competitor updates and return evidence with source URLs.",
+    "inputSchemaOpt": "",
+    "inputSchemaOptType": "editor",
+    "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"company\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"description\": \"Competitor company name to research.\"\n    },\n    \"window_hours\": {\n      \"type\": \"integer\",\n      \"description\": \"Lookback window in hours.\"\n    }\n  },\n  \"required\": [\n    \"company\",\n    \"window_hours\"\n  ],\n  \"additionalProperties\": false\n}",
+    "x": 590,
+    "y": 440,
+    "wires": [
+      [
+        "3935d5fd56a4acde"
+      ]
+    ]
+  },
+  {
+    "id": "e0f1a2b3c4d5e6f7",
+    "type": "function",
+    "z": "69379cc8bf7a4c34",
+    "name": "tmpBuildHttpTrigger",
+    "func": "const now = new Date();\n\nconst runMsg = RED.util.cloneMessage(msg);\nrunMsg.trigger = {\n  source: \"http-temp\",\n  requested_at: now.toISOString(),\n  force_run: true\n};\n\nconst resMsg = RED.util.cloneMessage(msg);\nresMsg.statusCode = 202;\nresMsg.headers = {\n  \"content-type\": \"application/json\"\n};\nresMsg.payload = {\n  accepted: true,\n  trigger_source: \"http-temp\",\n  requested_at: now.toISOString()\n};\n\nreturn [runMsg, resMsg];",
+    "outputs": 2,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 110,
+    "y": 140,
+    "wires": [
+      [
+        "1db7b4e6dceeb3ae"
+      ],
+      [
+        "f7e6d5c4b3a29180"
+      ]
+    ]
+  },
+  {
+    "id": "412f24eb0c936a8d",
+    "type": "catch",
+    "z": "69379cc8bf7a4c34",
+    "name": "catchAllErrors",
+    "scope": [],
+    "uncaught": false,
+    "x": 110,
+    "y": 560,
+    "wires": [
+      [
+        "e30df4418778bdb6"
+      ]
+    ]
+  }
+]

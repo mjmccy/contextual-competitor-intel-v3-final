@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Contextual.io Architecture Infographic</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@500;600;700&family=Open+Sans:ital,wght@0,300;0,400;0,600;0,700;1,400&display=swap');
+
+        body {
+            font-family: 'Open Sans', sans-serif;
+            color: #212529;
+            background-color: #EAEAEA;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        h1, h2, h3, .title-font {
+            font-family: 'Montserrat', sans-serif;
+        }
+
+        /* Print-specific adjustments */
+        @media print {
+            body {
+                background-color: #FFFFFF;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-container {
+                box-shadow: none !important;
+                max-width: 100% !important;
+                border: none !important;
+                border-top: 8px solid #264653 !important;
+            }
+            .print-bg-gray {
+                background-color: #F9FAFB !important; /* gray-50 equivalent */
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen p-8">
+
+    <!-- Main Infographic Container -->
+    <div class="max-w-5xl mx-auto bg-[#FFFFFF] shadow-lg rounded-xl overflow-hidden border-t-8 print-container" style="border-color: #264653;">
+        
+        <!-- Header Section -->
+        <div class="p-10 pb-6 border-b border-gray-100">
+            <h1 class="text-4xl font-bold mb-3" style="color: #264653;">
+                Contextual.io Architecture
+            </h1>
+            <h3 class="text-xl font-medium" style="color: #227C9D;">
+                AI-Enabled Backend Microservices
+            </h3>
+            <p class="mt-4 text-base leading-relaxed">
+                A platform designed to simplify the development, deployment, and scaling of 
+                <span class="font-bold"> asynchronous, event-driven applications </span> 
+                without the need to manage underlying infrastructure.
+            </p>
+        </div>
+
+        <div class="p-10 bg-gray-50 print-bg-gray">
+            
+            <!-- Section 1: Agents -->
+            <div class="mb-12">
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="relative inline-flex items-center justify-center p-2">
+                        <i data-lucide="cpu" style="color: #227C9D;" stroke-width="1.5" width="28" height="28"></i>
+                        <div class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full" style="background-color: #E76F51;"></div>
+                    </div>
+                    <h2 class="text-3xl font-semibold" style="color: #227C9D;">
+                        The Engine: Agents & Compute
+                    </h2>
+                </div>
+                <p class="mb-6 text-[15px]">
+                    Agents are the "brawn" of the platform, providing the isolated compute (CPU and RAM) needed to execute tasks.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- Agent Card 1 -->
+                    <div class="bg-[#FFFFFF] p-5 rounded-lg border border-gray-200 shadow-sm flex items-start gap-4">
+                        <div class="mt-1">
+                            <div class="relative inline-flex items-center justify-center p-2">
+                                <i data-lucide="activity" style="color: #227C9D;" stroke-width="1.5" width="24" height="24"></i>
+                                <div class="absolute top-0 right-0 w-2 h-2 rounded-full" style="background-color: #FFB703;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium mb-1" style="color: #264653;">Event-Driven</h3>
+                            <p class="text-sm">Agents sit idle until an event (user action, system trigger, or time schedule) wakes them up, conserving compute.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Agent Card 2 -->
+                    <div class="bg-[#FFFFFF] p-5 rounded-lg border border-gray-200 shadow-sm flex items-start gap-4">
+                        <div class="mt-1">
+                            <div class="relative inline-flex items-center justify-center p-2">
+                                <i data-lucide="repeat" style="color: #227C9D;" stroke-width="1.5" width="24" height="24"></i>
+                                <div class="absolute top-0 right-0 w-2 h-2 rounded-full" style="background-color: #FFB703;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium mb-1" style="color: #264653;">Asynchronous</h3>
+                            <p class="text-sm">Agents handle background tasks non-blockingly while waiting for external AI models, preventing bottlenecks.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Agent Card 3 -->
+                    <div class="bg-[#FFFFFF] p-5 rounded-lg border border-gray-200 shadow-sm flex items-start gap-4">
+                        <div class="mt-1">
+                            <div class="relative inline-flex items-center justify-center p-2">
+                                <i data-lucide="server" style="color: #227C9D;" stroke-width="1.5" width="24" height="24"></i>
+                                <div class="absolute top-0 right-0 w-2 h-2 rounded-full" style="background-color: #FFB703;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium mb-1" style="color: #264653;">Horizontal Scaling</h3>
+                            <p class="text-sm">When traffic spikes, the platform instantly spins up thousands of new Agents to process events concurrently.</p>
+                        </div>
+                    </div>
+                    
+                    <!-- Agent Card 4 -->
+                    <div class="bg-[#FFFFFF] p-5 rounded-lg border border-gray-200 shadow-sm flex items-start gap-4">
+                        <div class="mt-1">
+                            <div class="relative inline-flex items-center justify-center p-2">
+                                <i data-lucide="settings" style="color: #227C9D;" stroke-width="1.5" width="24" height="24"></i>
+                                <div class="absolute top-0 right-0 w-2 h-2 rounded-full" style="background-color: #FFB703;"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <h3 class="text-lg font-medium mb-1" style="color: #264653;">Infrastructure Value</h3>
+                            <p class="text-sm">Eliminates the need for manual server provisioning, load balancers, and complex retry mechanisms.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Section 2: Core Pillars -->
+            <div>
+                <div class="flex items-center gap-3 mb-6">
+                    <div class="relative inline-flex items-center justify-center p-2">
+                        <i data-lucide="layers" style="color: #227C9D;" stroke-width="1.5" width="28" height="28"></i>
+                        <div class="absolute top-0 right-0 w-2.5 h-2.5 rounded-full" style="background-color: #2A9D8F;"></div>
+                    </div>
+                    <h2 class="text-3xl font-semibold" style="color: #227C9D;">
+                        The Four Core Pillars
+                    </h2>
+                </div>
+                <p class="mb-6 text-[15px]">
+                    When an event occurs, Agents coordinate the following components to execute the application:
+                </p>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    
+                    <!-- Pillar 1 -->
+                    <div class="bg-[#FFFFFF] p-6 rounded-lg border-t-4 shadow-md flex flex-col items-center text-center" style="border-color: #FFB703;">
+                        <div class="relative inline-flex items-center justify-center p-2">
+                            <i data-lucide="layers" style="color: #227C9D;" stroke-width="1.5" width="36" height="36"></i>
+                            <div class="absolute top-0 right-0 w-3 h-3 rounded-full" style="background-color: #FFB703;"></div>
+                        </div>
+                        <h3 class="text-lg font-bold mt-4 mb-2" style="color: #264653;">Object Types</h3>
+                        <span class="text-xs font-semibold uppercase tracking-wider mb-3 px-2 py-1 rounded" style="background-color: #EAEAEA; color: #227C9D;">Data</span>
+                        <p class="text-sm">AI-driven JSON schemas ensuring Agents predictably read, validate, and store payloads.</p>
+                    </div>
+
+                    <!-- Pillar 2 -->
+                    <div class="bg-[#FFFFFF] p-6 rounded-lg border-t-4 shadow-md flex flex-col items-center text-center" style="border-color: #E76F51;">
+                        <div class="relative inline-flex items-center justify-center p-2">
+                            <i data-lucide="git-merge" style="color: #227C9D;" stroke-width="1.5" width="36" height="36"></i>
+                            <div class="absolute top-0 right-0 w-3 h-3 rounded-full" style="background-color: #E76F51;"></div>
+                        </div>
+                        <h3 class="text-lg font-bold mt-4 mb-2" style="color: #264653;">Flows</h3>
+                        <span class="text-xs font-semibold uppercase tracking-wider mb-3 px-2 py-1 rounded" style="background-color: #EAEAEA; color: #227C9D;">Logic</span>
+                        <p class="text-sm">Visual, Node-RED based drag-and-drop layer for dictating step-by-step business rules.</p>
+                    </div>
+
+                    <!-- Pillar 3 -->
+                    <div class="bg-[#FFFFFF] p-6 rounded-lg border-t-4 shadow-md flex flex-col items-center text-center" style="border-color: #2A9D8F;">
+                        <div class="relative inline-flex items-center justify-center p-2">
+                            <i data-lucide="lock" style="color: #227C9D;" stroke-width="1.5" width="36" height="36"></i>
+                            <div class="absolute top-0 right-0 w-3 h-3 rounded-full" style="background-color: #2A9D8F;"></div>
+                        </div>
+                        <h3 class="text-lg font-bold mt-4 mb-2" style="color: #264653;">Connections</h3>
+                        <span class="text-xs font-semibold uppercase tracking-wider mb-3 px-2 py-1 rounded" style="background-color: #EAEAEA; color: #227C9D;">Security</span>
+                        <p class="text-sm">Centrally managed vaults for API integrations, keeping encrypted credentials out of the logic.</p>
+                    </div>
+
+                    <!-- Pillar 4 -->
+                    <div class="bg-[#FFFFFF] p-6 rounded-lg border-t-4 shadow-md flex flex-col items-center text-center" style="border-color: #227C9D;">
+                        <div class="relative inline-flex items-center justify-center p-2">
+                            <i data-lucide="brain-circuit" style="color: #227C9D;" stroke-width="1.5" width="36" height="36"></i>
+                            <div class="absolute top-0 right-0 w-3 h-3 rounded-full" style="background-color: #227C9D;"></div>
+                        </div>
+                        <h3 class="text-lg font-bold mt-4 mb-2" style="color: #264653;">AI Routes</h3>
+                        <span class="text-xs font-semibold uppercase tracking-wider mb-3 px-2 py-1 rounded" style="background-color: #EAEAEA; color: #227C9D;">The Brain</span>
+                        <p class="text-sm">Manage external AI providers, model selection, and graceful failovers within Flows.</p>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Initialize Icons -->
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

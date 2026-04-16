@@ -1,0 +1,792 @@
+[
+  {
+    "id": "790518d2cb402721",
+    "type": "tab",
+    "label": "Flow 1",
+    "disabled": false,
+    "info": "",
+    "env": []
+  },
+  {
+    "id": "a85f6bcabfd65ad6",
+    "type": "contextual-start",
+    "z": "790518d2cb402721",
+    "name": "eventStart_main",
+    "cond": "",
+    "x": 60,
+    "y": 240,
+    "wires": [
+      [
+        "45baaa4f78f618c5"
+      ]
+    ]
+  },
+  {
+    "id": "134414b2fddf2729",
+    "type": "contextual-end",
+    "z": "790518d2cb402721",
+    "x": 3320,
+    "y": 200,
+    "wires": [],
+    "name": "eventEnd_main"
+  },
+  {
+    "id": "45baaa4f78f618c5",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "initRunContext",
+    "func": "// Build one canonical run context.\nconst tz =\n  (typeof env !== \"undefined\" &&\n    typeof env.get === \"function\" &&\n    env.get(\"REPORT_TIMEZONE\")) ||\n  \"America/Los_Angeles\";\n\nfunction toLocalDateYYYYMMDD(date, timeZone) {\n  const parts = new Intl.DateTimeFormat(\"en-CA\", {\n    timeZone,\n    year: \"numeric\",\n    month: \"2-digit\",\n    day: \"2-digit\"\n  }).formatToParts(date);\n\n  const year = parts.find((p) => p.type === \"year\").value;\n  const month = parts.find((p) => p.type === \"month\").value;\n  const day = parts.find((p) => p.type === \"day\").value;\n  return year + \"-\" + month + \"-\" + day;\n}\n\nconst now = new Date();\nconst reportDate = toLocalDateYYYYMMDD(now, tz);\nconst triggerSource = (msg.trigger && msg.trigger.source) || \"scheduled\";\nconst forceRun = !!(msg.trigger && msg.trigger.force_run);\n\nconst baseRunKey = reportDate + \":competitor-intel\";\nconst runKey = forceRun ? baseRunKey + \":\" + now.getTime() : baseRunKey;\n\nmsg.run = {\n  trigger_type: triggerSource,\n  force_run: forceRun,\n  timezone: tz,\n  started_at: now.toISOString(),\n  report_date: reportDate,\n  run_key: runKey,\n  companies: [\"Retool\", \"Bubble\", \"n8n\", \"OutSystems\", \"Zapier\"],\n  window_hours: 24\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 220,
+    "y": 240,
+    "wires": [
+      [
+        "df1b6f6e16bec0e5"
+      ]
+    ]
+  },
+  {
+    "id": "42af93a08dcdc0e5",
+    "type": "search-native-object",
+    "z": "790518d2cb402721",
+    "name": "searchReportByRunKey",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "pageSize": "1",
+    "pageSizeType": "num",
+    "includeTotal": false,
+    "search": [
+      {
+        "name": "run_key",
+        "value": "run.run_key",
+        "valueType": "msg"
+      }
+    ],
+    "filters": [],
+    "order": [
+      {
+        "name": "updated_at",
+        "direction": "desc"
+      }
+    ],
+    "fields": [],
+    "outputProperty": "searchResults",
+    "responseProperty": "_response",
+    "filterMode": "AND",
+    "unfoldToSource": false,
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 580,
+    "y": 240,
+    "wires": [
+      [
+        "4d897dc64c2ebf72"
+      ]
+    ]
+  },
+  {
+    "id": "4d897dc64c2ebf72",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "normalizeExistingReport",
+    "func": "// Normalize search output shape so Switch can use msg.alreadySent.\nconst rows =\n  (Array.isArray(msg.searchResults) && msg.searchResults) ||\n  (Array.isArray(msg.payload) && msg.payload) ||\n  [];\n\nmsg.existingReport = rows.length > 0 ? rows[0] : null;\nmsg.alreadySent = !!(\n  msg.existingReport && msg.existingReport.email_sent === true\n);\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 840,
+    "y": 240,
+    "wires": [
+      [
+        "e2bab8f811a7c09c"
+      ]
+    ]
+  },
+  {
+    "id": "e2bab8f811a7c09c",
+    "type": "switch",
+    "z": "790518d2cb402721",
+    "name": "Switch: idempotency",
+    "property": "alreadySent",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "true",
+        "vt": "jsonata"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 1070,
+    "y": 240,
+    "wires": [
+      [
+        "2d8e166f8da76b2b"
+      ],
+      [
+        "2acce670bf29f34f"
+      ]
+    ]
+  },
+  {
+    "id": "06430548af8fb426",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "prepSkippedRecord",
+    "func": "const nowIso = new Date().toISOString();\nconst existing = msg.existingReport || {};\nconst existingId = existing.id || existing._id || \"\";\n\nif (!existingId) {\n  throw new Error(\"upsertSkippedReport requires an existing record id in msg.existingReport.id\");\n}\n\nconst patchTarget = {\n  run_key: msg.run.run_key,\n  report_date: msg.run.report_date,\n  status: \"skipped\",\n  companies: msg.run.companies,\n  findings: Array.isArray(existing.findings) ? existing.findings : [],\n  analyst_note:\n    existing.analyst_note ||\n    \"Skipped run because email was already sent for this run_key.\",\n  coverage_count: Number(existing.coverage_count) || 0,\n  gate_passed: existing.gate_passed === true,\n  gate_failures: Array.isArray(existing.gate_failures) ? existing.gate_failures : [],\n  email_sent: true,\n  email_sent_at: existing.email_sent_at || nowIso,\n  raw_ai_output:\n    existing.raw_ai_output && typeof existing.raw_ai_output === \"object\"\n      ? existing.raw_ai_output\n      : {},\n  updated_at: nowIso\n};\n\nmsg.record = patchTarget;\nmsg.patchObjectId = existingId;\nmsg.patchOps = Object.entries(patchTarget).map(([key, value]) => ({\n  op: \"set\",\n  path: \"/\" + key,\n  value\n}));\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1310,
+    "y": 180,
+    "wires": [
+      [
+        "eba948e72ba111b7"
+      ]
+    ]
+  },
+  {
+    "id": "b85f973a86059e6b",
+    "type": "ai-generate",
+    "z": "790518d2cb402721",
+    "name": "generateDigest",
+    "nativeObjectConfig": "default-native-object-config",
+    "aiRouteId": "intel-analyst-route",
+    "aiRouteIdType": "airoute",
+    "property": "aiInput",
+    "propertyType": "msg",
+    "toolsOpt": "",
+    "toolsOptType": "list",
+    "tools": [
+      {
+        "nodeId": "02fe9daff40e2b61",
+        "toolId": "search_competitor_news"
+      }
+    ],
+    "dynamicToolsEnabled": false,
+    "dynamicToolsMode": "include",
+    "dynamicToolsProperty": "",
+    "maxSteps": "8",
+    "maxStepsType": "num",
+    "outputProperty": "ai",
+    "responseProperty": "_response",
+    "requestTimeout": "90000",
+    "retries": 0,
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 1300,
+    "y": 280,
+    "wires": [
+      [
+        "8ae85c823be27224"
+      ]
+    ]
+  },
+  {
+    "id": "1a59c11a80c5cfe7",
+    "type": "ai-tool",
+    "z": "790518d2cb402721",
+    "name": "search_competitor_news",
+    "toolId": "search_competitor_news",
+    "description": "Search recent competitor updates and return evidence with source URLs.",
+    "inputSchemaOpt": "",
+    "inputSchemaOptType": "editor",
+    "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"company\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n      \"description\": \"Competitor company name to research.\"\n    },\n    \"window_hours\": {\n      \"type\": \"integer\",\n      \"description\": \"Lookback window in hours.\"\n    }\n  },\n  \"required\": [\n    \"company\",\n    \"window_hours\"\n  ],\n  \"additionalProperties\": false\n}",
+    "x": 590,
+    "y": 440,
+    "wires": [
+      [
+        "2aad58b4fe37dc08"
+      ]
+    ]
+  },
+  {
+    "id": "0df09d4e47c65e2e",
+    "type": "ai-tool-response",
+    "z": "790518d2cb402721",
+    "name": "toolResponse_search_competitor_news",
+    "outputProperty": "payload",
+    "outputPropertyType": "msg",
+    "x": 1590,
+    "y": 440,
+    "wires": []
+  },
+  {
+    "id": "2aad58b4fe37dc08",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "buildOpenRouterRequest",
+    "func": "// AI Tool docs: tool arguments are provided in msg.payload.\nconst toolInput = msg.payload || {};\nconst company = String(toolInput.company || \"\").trim();\n\nif (!company) {\n  throw new Error(\"search_competitor_news requires payload.company\");\n}\n\nconst parsedHours = Number(toolInput.window_hours);\nconst windowHours =\n  Number.isFinite(parsedHours) && parsedHours > 0\n    ? Math.floor(parsedHours)\n    : (msg.run && msg.run.window_hours) || 24;\n\nmsg.toolContext = {\n  company,\n  window_hours: windowHours\n};\n\nmsg.payload = {\n  model: \"perplexity/sonar-pro\",\n  temperature: 0,\n  max_tokens: 1200,\n  messages: [\n    {\n      role: \"system\",\n      content:\n        \"You are a competitive-intelligence researcher. Return only verifiable facts with source URLs.\"\n    },\n    {\n      role: \"user\",\n      content:\n        \"Find the most important updates for \" +\n        company +\n        \" in the last \" +\n        windowHours +\n        \" hours. Focus on product updates, pricing, funding, partnerships, and leadership changes. \" +\n        \"Return up to 3 items. For each item include: headline, short summary, source URL, and published date.\"\n    }\n  ]\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 850,
+    "y": 440,
+    "wires": [
+      [
+        "8274c68c5632d9c3"
+      ]
+    ]
+  },
+  {
+    "id": "6b46e4a55b62ea67",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "normalizeToolResult",
+    "func": "// Build a stable tool result object for AI Tool Response.\nconst toolContext = msg.toolContext || {};\nconst httpStatus =\n  Number(msg.statusCode) ||\n  (msg._response && Number(msg._response.statusCode)) ||\n  200;\n\nconst raw = msg.payload || {};\nconst body = raw && typeof raw.body === \"object\" ? raw.body : raw;\n\nfunction extractText(content) {\n  if (typeof content === \"string\") return content;\n  if (!Array.isArray(content)) return \"\";\n\n  return content\n    .map((part) => {\n      if (typeof part === \"string\") return part;\n      if (part && typeof part.text === \"string\") return part.text;\n      return \"\";\n    })\n    .filter(Boolean)\n    .join(\"\\n\");\n}\n\nconst choice0 = body && body.choices && body.choices[0] ? body.choices[0] : {};\nconst message = choice0.message || {};\nconst rawText = extractText(message.content || \"\");\n\nconst urls = new Set();\nif (Array.isArray(body && body.citations)) {\n  body.citations.forEach((u) => {\n    if (typeof u === \"string\" && /^https?:\\/\\/\\S+$/i.test(u)) urls.add(u);\n  });\n}\nif (Array.isArray(message.annotations)) {\n  message.annotations.forEach((a) => {\n    if (a && typeof a.url === \"string\" && /^https?:\\/\\/\\S+$/i.test(a.url)) {\n      urls.add(a.url);\n    }\n  });\n}\n\nconst citations = Array.from(urls);\nconst hasData = rawText.trim().length > 20 || citations.length > 0;\n\nmsg.payload = {\n  company: toolContext.company || \"\",\n  window_hours: toolContext.window_hours || 24,\n  raw_text: rawText,\n  citations,\n  has_data: httpStatus < 400 && hasData,\n  status_code: httpStatus,\n  error: httpStatus >= 400 ? \"http_\" + httpStatus : \"\"\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1290,
+    "y": 440,
+    "wires": [
+      [
+        "0df09d4e47c65e2e"
+      ]
+    ]
+  },
+  {
+    "id": "d0fb86fa60f56137",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "validateDigest",
+    "func": "// Deterministic quality gate. No email on failure.\nconst requiredCompanies = (msg.run && msg.run.companies) || [];\nconst findings = (msg.digest && msg.digest.findings) || [];\nconst failures = [];\n\nif (findings.length !== requiredCompanies.length) {\n  failures.push(\"unexpected_findings_count:\" + findings.length);\n}\n\nconst byCompany = new Set(\n  findings.map((f) => String((f && f.company) || \"\").trim().toLowerCase())\n);\nconst missing = requiredCompanies.filter(\n  (c) => !byCompany.has(String(c).toLowerCase())\n);\nif (missing.length > 0) {\n  failures.push(\"missing_companies:\" + missing.join(\",\"));\n}\n\nconst substantive = findings.filter((f) => f && f.impact_level !== \"none\");\nif (substantive.length < 2) {\n  failures.push(\"low_coverage:\" + substantive.length);\n}\n\nconst invalidSource = substantive\n  .filter((f) => !/^https?:\\/\\/\\S+$/i.test(String((f && f.source_url) || \"\")))\n  .map((f) => f.company);\nif (invalidSource.length > 0) {\n  failures.push(\"invalid_source_url:\" + invalidSource.join(\",\"));\n}\n\nconst note = String((msg.digest && msg.digest.analyst_note) || \"\").trim();\nif (note.length < 30) {\n  failures.push(\"missing_analyst_note\");\n}\n\nmsg.gatePassed = failures.length === 0;\nmsg.gateFailures = failures;\nmsg.digest.coverage_count = substantive.length;\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1650,
+    "y": 280,
+    "wires": [
+      [
+        "ad6df3aafbc2ce6d"
+      ]
+    ]
+  },
+  {
+    "id": "8ae85c823be27224",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "normalizeDigest",
+    "func": "// Normalize AI object output to deterministic shape.\nconst aiObj = (msg.ai && msg.ai.object) || {};\nconst rawFindings = Array.isArray(aiObj.findings) ? aiObj.findings : [];\nconst requiredCompanies = (msg.run && msg.run.companies) || [];\n\nfunction cleanText(value, maxLen) {\n  const s = String(value || \"\").replace(/\\s+/g, \" \").trim();\n  return s.length > maxLen ? s.slice(0, maxLen) : s;\n}\n\nfunction canonicalChangeType(value) {\n  const allowed = new Set([\n    \"product_update\",\n    \"pricing\",\n    \"funding\",\n    \"partnership\",\n    \"leadership\",\n    \"none\",\n    \"other\"\n  ]);\n  const v = String(value || \"\").trim().toLowerCase();\n  return allowed.has(v) ? v : \"other\";\n}\n\nfunction canonicalImpact(value) {\n  const allowed = new Set([\"high\", \"medium\", \"low\", \"none\"]);\n  const v = String(value || \"\").trim().toLowerCase();\n  return allowed.has(v) ? v : \"none\";\n}\n\nfunction findForCompany(company) {\n  const needle = company.toLowerCase();\n  for (let i = 0; i < rawFindings.length; i += 1) {\n    const f = rawFindings[i] || {};\n    if (String(f.company || \"\").trim().toLowerCase() === needle) return f;\n  }\n  return null;\n}\n\nconst findings = requiredCompanies.map((company) => {\n  const src = findForCompany(company);\n  if (!src) {\n    return {\n      company,\n      headline: \"No significant update found\",\n      change_type: \"none\",\n      impact_level: \"none\",\n      summary: \"No major update was identified within the search window.\",\n      source_url: \"\"\n    };\n  }\n\n  return {\n    company,\n    headline: cleanText(src.headline || \"Update\", 80),\n    change_type: canonicalChangeType(src.change_type),\n    impact_level: canonicalImpact(src.impact_level),\n    summary: cleanText(src.summary || \"\", 300),\n    source_url: cleanText(src.source_url || \"\", 500)\n  };\n});\n\nconst substantiveCount = findings.filter((f) => f.impact_level !== \"none\").length;\n\nmsg.digest = {\n  report_date: (msg.run && msg.run.report_date) || \"\",\n  findings,\n  analyst_note: cleanText(aiObj.analyst_note || \"\", 1000),\n  coverage_count: substantiveCount\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1480,
+    "y": 280,
+    "wires": [
+      [
+        "d0fb86fa60f56137"
+      ]
+    ]
+  },
+  {
+    "id": "ad6df3aafbc2ce6d",
+    "type": "switch",
+    "z": "790518d2cb402721",
+    "name": "Switch: gatePassed",
+    "property": "gatePassed",
+    "propertyType": "msg",
+    "rules": [
+      {
+        "t": "eq",
+        "v": "true",
+        "vt": "jsonata"
+      },
+      {
+        "t": "else"
+      }
+    ],
+    "checkall": "false",
+    "repair": false,
+    "outputs": 2,
+    "x": 1830,
+    "y": 280,
+    "wires": [
+      [
+        "1bee55b1e3976f3c"
+      ],
+      [
+        "c25bfaa44914f23c"
+      ]
+    ]
+  },
+  {
+    "id": "1bee55b1e3976f3c",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "prepPreSendRecord",
+    "func": "const nowIso = new Date().toISOString();\nconst existing = msg.existingReport || {};\nconst existingId = existing.id || existing._id || \"\";\n\nif (!existingId) {\n  throw new Error(\"upsertPreSendReport requires an existing record id in msg.existingReport.id\");\n}\n\nconst patchTarget = {\n  run_key: msg.run.run_key,\n  report_date: msg.run.report_date,\n  status: \"completed_pre_send\",\n  companies: msg.run.companies,\n  findings: msg.digest.findings,\n  analyst_note: msg.digest.analyst_note,\n  coverage_count: msg.digest.coverage_count,\n  gate_passed: true,\n  gate_failures: [],\n  email_sent: false,\n  raw_ai_output:\n    msg.ai && msg.ai.object && typeof msg.ai.object === \"object\" ? msg.ai.object : {},\n  updated_at: nowIso\n};\n\nmsg.record = patchTarget;\nmsg.patchObjectId = existingId;\nmsg.patchOps = Object.entries(patchTarget).map(([key, value]) => ({\n  op: \"set\",\n  path: \"/\" + key,\n  value\n}));\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 2070,
+    "y": 240,
+    "wires": [
+      [
+        "890ed0da24f97dba"
+      ]
+    ]
+  },
+  {
+    "id": "c25bfaa44914f23c",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "prepGatedRecord",
+    "func": "const nowIso = new Date().toISOString();\nconst existing = msg.existingReport || {};\nconst existingId = existing.id || existing._id || \"\";\n\nif (!existingId) {\n  throw new Error(\"upsertGatedReport requires an existing record id in msg.existingReport.id\");\n}\n\nconst patchTarget = {\n  run_key: msg.run.run_key,\n  report_date: msg.run.report_date,\n  status: \"gated\",\n  companies: msg.run.companies,\n  findings: msg.digest.findings,\n  analyst_note: msg.digest.analyst_note,\n  coverage_count: msg.digest.coverage_count,\n  gate_passed: false,\n  gate_failures: Array.isArray(msg.gateFailures) ? msg.gateFailures : [],\n  email_sent: false,\n  raw_ai_output:\n    msg.ai && msg.ai.object && typeof msg.ai.object === \"object\" ? msg.ai.object : {},\n  updated_at: nowIso\n};\n\nmsg.record = patchTarget;\nmsg.patchObjectId = existingId;\nmsg.patchOps = Object.entries(patchTarget).map(([key, value]) => ({\n  op: \"set\",\n  path: \"/\" + key,\n  value\n}));\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 2070,
+    "y": 320,
+    "wires": [
+      [
+        "db4f65775f1a4213"
+      ]
+    ]
+  },
+  {
+    "id": "ab1d8036afe7ecc7",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "buildHtmlEmail",
+    "func": "function readEnv(key, fallback) {\n  if (typeof env !== \"undefined\") {\n    if (typeof env.get === \"function\") {\n      const v = env.get(key);\n      if (v !== undefined && v !== null && String(v).trim() !== \"\") return String(v);\n    }\n    if (env[key] !== undefined && env[key] !== null && String(env[key]).trim() !== \"\") {\n      return String(env[key]);\n    }\n  }\n  return fallback;\n}\n\nfunction esc(value) {\n  return String(value || \"\")\n    .replace(/&/g, \"&amp;\")\n    .replace(/</g, \"&lt;\")\n    .replace(/>/g, \"&gt;\")\n    .replace(/\"/g, \"&quot;\")\n    .replace(/'/g, \"&#39;\");\n}\n\nconst recipient = readEnv(\"REPORT_RECIPIENT\", \"\");\nconst sender = readEnv(\"SENDER_EMAIL\", \"\");\nif (!recipient || !sender) {\n  throw new Error(\"Missing REPORT_RECIPIENT or SENDER_EMAIL environment variable\");\n}\n\nconst colors = {\n  high: \"#c0392b\",\n  medium: \"#e67e22\",\n  low: \"#27ae60\",\n  none: \"#95a5a6\"\n};\n\nconst rows = msg.digest.findings\n  .map((f) => {\n    const impact = String(f.impact_level || \"none\").toLowerCase();\n    const source = /^https?:\\/\\/\\S+$/i.test(String(f.source_url || \"\"))\n      ? '<a href=\"' + esc(f.source_url) + '\">Source</a>'\n      : \"N/A\";\n    return (\n      \"<tr>\" +\n      \"<td><strong>\" + esc(f.company) + \"</strong></td>\" +\n      \"<td>\" + esc(f.headline) + \"</td>\" +\n      \"<td>\" + esc(f.change_type) + \"</td>\" +\n      '<td style=\"color:' +\n      (colors[impact] || \"#333333\") +\n      ';font-weight:700\">' +\n      esc(impact.toUpperCase()) +\n      \"</td>\" +\n      \"<td>\" + esc(f.summary) + \"</td>\" +\n      \"<td>\" + source + \"</td>\" +\n      \"</tr>\"\n    );\n  })\n  .join(\"\");\n\nconst html =\n  '<div style=\"font-family:Arial,sans-serif;max-width:900px\">' +\n  \"<h2>Competitive Intel - \" + esc(msg.digest.report_date) + \"</h2>\" +\n  \"<p><em>\" + esc(msg.digest.analyst_note) + \"</em></p>\" +\n  '<table border=\"1\" cellpadding=\"8\" cellspacing=\"0\" width=\"100%\">' +\n  \"<tr>\" +\n  \"<th>Company</th><th>Headline</th><th>Type</th><th>Impact</th><th>Summary</th><th>Source</th>\" +\n  \"</tr>\" +\n  rows +\n  \"</table>\" +\n  '<p style=\"color:#666;font-size:12px\">Coverage: ' +\n  String(msg.digest.coverage_count) +\n  \"/\" +\n  String(msg.run.companies.length) +\n  \"</p>\" +\n  \"</div>\";\n\nmsg.payload = {\n  personalizations: [{ to: [{ email: recipient }] }],\n  from: { email: sender, name: \"Competitive Intel Bot\" },\n  subject: \"Competitive Intel - \" + msg.digest.report_date,\n  content: [{ type: \"text/html\", value: html }]\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 2540,
+    "y": 240,
+    "wires": [
+      [
+        "719568de822468f9"
+      ]
+    ]
+  },
+  {
+    "id": "719568de822468f9",
+    "type": "http-post",
+    "z": "790518d2cb402721",
+    "name": "postSendGrid",
+    "nativeObjectConfig": "default-native-object-config",
+    "apiId": "sendgrid",
+    "apiIdType": "conn",
+    "property": "payload",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "returnType": "auto",
+    "contentType": "application/json",
+    "contentTypeType": "str",
+    "headers": [],
+    "query": [],
+    "path": "/v3/mail/send",
+    "pathType": "str",
+    "pathVariables": [],
+    "keepalive": false,
+    "requestTimeout": "90000",
+    "retries": 0,
+    "retryOn": [],
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 2730,
+    "y": 240,
+    "wires": [
+      [
+        "ba6a04d380201472"
+      ]
+    ]
+  },
+  {
+    "id": "8274c68c5632d9c3",
+    "type": "http-post",
+    "z": "790518d2cb402721",
+    "name": "postOpenRouter",
+    "nativeObjectConfig": "default-native-object-config",
+    "apiId": "openrouter",
+    "apiIdType": "conn",
+    "property": "payload",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "returnType": "auto",
+    "contentType": "application/json",
+    "contentTypeType": "str",
+    "headers": [],
+    "query": [],
+    "path": "/chat/completions",
+    "pathType": "str",
+    "pathVariables": [],
+    "keepalive": false,
+    "requestTimeout": "90000",
+    "retries": 0,
+    "retryOn": [],
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 1080,
+    "y": 440,
+    "wires": [
+      [
+        "6b46e4a55b62ea67"
+      ]
+    ]
+  },
+  {
+    "id": "ba6a04d380201472",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "prepSentRecord",
+    "func": "const nowIso = new Date().toISOString();\nconst existing = msg.existingReport || {};\nconst existingId = existing.id || existing._id || \"\";\n\nif (!existingId) {\n  throw new Error(\"upsertSentReport requires an existing record id in msg.existingReport.id\");\n}\n\nconst patchTarget = {\n  run_key: msg.run.run_key,\n  report_date: msg.run.report_date,\n  status: \"completed\",\n  companies: msg.run.companies,\n  findings: msg.digest.findings,\n  analyst_note: msg.digest.analyst_note,\n  coverage_count: msg.digest.coverage_count,\n  gate_passed: true,\n  gate_failures: [],\n  email_sent: true,\n  email_sent_at: nowIso,\n  raw_ai_output:\n    msg.ai && msg.ai.object && typeof msg.ai.object === \"object\" ? msg.ai.object : {},\n  created_at: existing.created_at || nowIso,\n  updated_at: nowIso\n};\n\nmsg.record = patchTarget;\nmsg.patchObjectId = existingId;\nmsg.patchOps = Object.entries(patchTarget).map(([key, value]) => ({\n  op: \"set\",\n  path: \"/\" + key,\n  value\n}));\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 2900,
+    "y": 240,
+    "wires": [
+      [
+        "b3449e2777b7fd43"
+      ]
+    ]
+  },
+  {
+    "id": "eba948e72ba111b7",
+    "type": "patch-native-object",
+    "z": "790518d2cb402721",
+    "name": "upsertSkippedReport",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "objectId": "patchObjectId",
+    "objectIdType": "msg",
+    "property": "patchOps",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "ifHashMatch": "",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 1600,
+    "y": 180,
+    "wires": [
+      [
+        "134414b2fddf2729"
+      ]
+    ]
+  },
+  {
+    "id": "db4f65775f1a4213",
+    "type": "patch-native-object",
+    "z": "790518d2cb402721",
+    "name": "upsertGatedReport",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "objectId": "patchObjectId",
+    "objectIdType": "msg",
+    "property": "patchOps",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "ifHashMatch": "",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 2310,
+    "y": 320,
+    "wires": [
+      [
+        "134414b2fddf2729"
+      ]
+    ]
+  },
+  {
+    "id": "890ed0da24f97dba",
+    "type": "patch-native-object",
+    "z": "790518d2cb402721",
+    "name": "upsertPreSendReport",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "objectId": "patchObjectId",
+    "objectIdType": "msg",
+    "property": "patchOps",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "ifHashMatch": "",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 2320,
+    "y": 240,
+    "wires": [
+      [
+        "ab1d8036afe7ecc7"
+      ]
+    ]
+  },
+  {
+    "id": "b3449e2777b7fd43",
+    "type": "patch-native-object",
+    "z": "790518d2cb402721",
+    "name": "upsertSentReport",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "objectId": "patchObjectId",
+    "objectIdType": "msg",
+    "property": "patchOps",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "ifHashMatch": "",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 3100,
+    "y": 240,
+    "wires": [
+      [
+        "134414b2fddf2729"
+      ]
+    ]
+  },
+  {
+    "id": "16f34fd79bece27c",
+    "type": "catch",
+    "z": "790518d2cb402721",
+    "name": "catchAllErrors",
+    "scope": [
+      "45baaa4f78f618c5",
+      "42af93a08dcdc0e5",
+      "4d897dc64c2ebf72",
+      "e2bab8f811a7c09c",
+      "06430548af8fb426",
+      "b85f973a86059e6b",
+      "2aad58b4fe37dc08",
+      "6b46e4a55b62ea67",
+      "d0fb86fa60f56137",
+      "8ae85c823be27224",
+      "ad6df3aafbc2ce6d",
+      "1bee55b1e3976f3c",
+      "c25bfaa44914f23c",
+      "ab1d8036afe7ecc7",
+      "719568de822468f9",
+      "ba6a04d380201472",
+      "eba948e72ba111b7",
+      "db4f65775f1a4213",
+      "890ed0da24f97dba",
+      "b3449e2777b7fd43",
+      "5477457c5543f9a9",
+      "df1b6f6e16bec0e5",
+      "2d8e166f8da76b2b",
+      "2acce670bf29f34f",
+      "8274c68c5632d9c3"
+    ],
+    "uncaught": false,
+    "x": 110,
+    "y": 560,
+    "wires": [
+      [
+        "92eb0ef2e7777900"
+      ]
+    ]
+  },
+  {
+    "id": "e0b2d54c82cd08cc",
+    "type": "log-tap",
+    "z": "790518d2cb402721",
+    "name": "logFlowErrors",
+    "level": "error",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "logMessage",
+    "outputPropertyType": "msg",
+    "x": 510,
+    "y": 640,
+    "wires": [
+      [
+        "f317320da5029986"
+      ]
+    ]
+  },
+  {
+    "id": "f317320da5029986",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "prepFailedRecord",
+    "func": "const nowIso = new Date().toISOString();\nconst existing = msg.existingReport || {};\nconst existingId = existing.id || existing._id || \"\";\nconst err = msg.error || {};\n\nif (!existingId) {\n  throw new Error(\"upsertFailedReport requires an existing record id in msg.existingReport.id\");\n}\n\nlet errMessage = \"unknown_error\";\nif (typeof err === \"string\") errMessage = err;\nelse if (err && typeof err.message === \"string\") errMessage = err.message;\nelse {\n  try {\n    errMessage = JSON.stringify(err);\n  } catch {\n    errMessage = \"unserializable_error\";\n  }\n}\n\nconst failures = Array.isArray(msg.gateFailures) ? msg.gateFailures.slice(0, 10) : [];\nfailures.push(\"runtime_error:\" + String(errMessage).slice(0, 180));\n\nconst patchTarget = {\n  run_key: (msg.run && msg.run.run_key) || \"unknown:\" + nowIso,\n  report_date: (msg.run && msg.run.report_date) || nowIso.slice(0, 10),\n  status: \"failed\",\n  companies: (msg.run && msg.run.companies) || [],\n  findings: (msg.digest && msg.digest.findings) || [],\n  analyst_note: (msg.digest && msg.digest.analyst_note) || \"\",\n  coverage_count:\n    (msg.digest && Number(msg.digest.coverage_count)) || 0,\n  gate_passed: false,\n  gate_failures: failures,\n  email_sent: false,\n  raw_ai_output:\n    msg.ai && msg.ai.object && typeof msg.ai.object === \"object\" ? msg.ai.object : {},\n  created_at: existing.created_at || nowIso,\n  updated_at: nowIso\n};\n\nmsg.record = patchTarget;\nmsg.patchObjectId = existingId;\nmsg.patchOps = Object.entries(patchTarget).map(([key, value]) => ({\n  op: \"set\",\n  path: \"/\" + key,\n  value\n}));\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 680,
+    "y": 560,
+    "wires": [
+      [
+        "af92aae4bd026aa3"
+      ]
+    ]
+  },
+  {
+    "id": "af92aae4bd026aa3",
+    "type": "patch-native-object",
+    "z": "790518d2cb402721",
+    "name": "upsertFailedReport",
+    "nativeObjectConfig": "default-native-object-config",
+    "typeId": "competitor-report",
+    "typeIdType": "notype",
+    "objectId": "patchObjectId",
+    "objectIdType": "msg",
+    "property": "patchOps",
+    "propertyType": "msg",
+    "outputProperty": "payload",
+    "responseProperty": "_response",
+    "ifHashMatch": "",
+    "parallelism": "none",
+    "maxParallelism": 1,
+    "x": 890,
+    "y": 560,
+    "wires": [
+      [
+        "134414b2fddf2729"
+      ]
+    ]
+  },
+  {
+    "id": "92eb0ef2e7777900",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "normalizeCaughtErrorForLog",
+    "func": "const e = msg._e || msg.error || {};\nmsg.logMessage = JSON.stringify({\n  ts: new Date().toISOString(),\n  source: e.source?.name || e.source?.id || e.source || null,\n  message: e.message || String(e),\n  code: e.code || null,\n  stack: e.stack || null\n});\nreturn msg;\n",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 320,
+    "y": 560,
+    "wires": [
+      [
+        "e0b2d54c82cd08cc"
+      ]
+    ]
+  },
+  {
+    "id": "5477457c5543f9a9",
+    "type": "function",
+    "z": "790518d2cb402721",
+    "name": "buildGenerateInput",
+    "func": "const companies = (msg.run && Array.isArray(msg.run.companies))\n  ? msg.run.companies\n  : [\"Retool\", \"Bubble\", \"n8n\", \"OutSystems\", \"Zapier\"];\n\nconst reportDate = (msg.run && msg.run.report_date)\n  ? msg.run.report_date\n  : new Date().toISOString().slice(0, 10);\n\nconst windowHours =\n  (msg.run && Number.isFinite(Number(msg.run.window_hours)) && Number(msg.run.window_hours) > 0)\n    ? Math.floor(Number(msg.run.window_hours))\n    : 24;\n\nmsg.aiInput = {\n  messages: [\n    {\n      role: \"system\",\n      content:\n        \"You are a competitive intelligence analyst. Use the available tool to gather evidence. \" +\n        \"Do not invent facts. If evidence is weak or missing, mark impact_level as 'none'.\"\n    },\n    {\n      role: \"user\",\n      content:\n        `Report date: ${reportDate}. ` +\n        `Lookback window: ${windowHours} hours. ` +\n        `Companies: ${companies.join(\", \")}. ` +\n        \"Use the tool once per company, then return one finding per company with source_url values when available.\"\n    }\n  ],\n  schema: {\n    type: \"object\",\n    additionalProperties: false,\n    required: [\"report_date\", \"findings\", \"analyst_note\", \"coverage_count\"],\n    properties: {\n      report_date: {\n        type: \"string\",\n        minLength: 1\n      },\n      coverage_count: {\n        type: \"integer\"\n      },\n      analyst_note: {\n        type: \"string\",\n        minLength: 1,\n        maxLength: 1000\n      },\n      findings: {\n        type: \"array\",\n        maxItems: 5,\n        items: {\n          type: \"object\",\n          additionalProperties: false,\n          required: [\n            \"company\",\n            \"headline\",\n            \"change_type\",\n            \"impact_level\",\n            \"summary\",\n            \"source_url\"\n          ],\n          properties: {\n            company: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 60\n            },\n            headline: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 80\n            },\n            change_type: {\n              type: \"string\",\n              enum: [\n                \"product_update\",\n                \"pricing\",\n                \"funding\",\n                \"partnership\",\n                \"leadership\",\n                \"none\",\n                \"other\"\n              ]\n            },\n            impact_level: {\n              type: \"string\",\n              enum: [\"high\", \"medium\", \"low\", \"none\"]\n            },\n            summary: {\n              type: \"string\",\n              minLength: 1,\n              maxLength: 300\n            },\n            source_url: {\n              type: \"string\",\n              maxLength: 500\n            }\n          }\n        }\n      }\n    }\n  }\n};\n\nreturn msg;",
+    "outputs": 1,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 1110,
+    "y": 320,
+    "wires": [
+      [
+        "b85f973a86059e6b"
+      ]
+    ]
+  },
+  {
+    "id": "df1b6f6e16bec0e5",
+    "type": "log-tap",
+    "z": "790518d2cb402721",
+    "name": "logRunStart",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "run",
+    "outputPropertyType": "msg",
+    "x": 390,
+    "y": 240,
+    "wires": [
+      [
+        "42af93a08dcdc0e5"
+      ]
+    ]
+  },
+  {
+    "id": "2d8e166f8da76b2b",
+    "type": "log-tap",
+    "z": "790518d2cb402721",
+    "name": "logIdempotencySkip",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "existingReport",
+    "outputPropertyType": "msg",
+    "x": 1300,
+    "y": 180,
+    "wires": [
+      [
+        "06430548af8fb426"
+      ]
+    ]
+  },
+  {
+    "id": "2acce670bf29f34f",
+    "type": "log-tap",
+    "z": "790518d2cb402721",
+    "name": "logIdempotencyProceed",
+    "level": "info",
+    "toConsole": true,
+    "toSideBar": true,
+    "outputProperty": "run",
+    "outputPropertyType": "msg",
+    "x": 1310,
+    "y": 320,
+    "wires": [
+      [
+        "5477457c5543f9a9"
+      ]
+    ]
+  },
+  {
+    "id": "default-native-object-config",
+    "type": "native-object-config",
+    "name": "marty-mccoy"
+  }
+]

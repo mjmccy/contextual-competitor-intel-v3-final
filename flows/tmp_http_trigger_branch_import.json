@@ -1,0 +1,53 @@
+[
+  {
+    "id": "ac7d1c4d3b9f2e11",
+    "type": "http in",
+    "z": "837cf2fcb183c77a",
+    "name": "tmpHttpTriggerIn",
+    "url": "/run-competitor-intel-now",
+    "method": "post",
+    "upload": false,
+    "swaggerDoc": "",
+    "x": 130,
+    "y": 120,
+    "wires": [
+      [
+        "e0f1a2b3c4d5e6f7"
+      ]
+    ]
+  },
+  {
+    "id": "e0f1a2b3c4d5e6f7",
+    "type": "function",
+    "z": "837cf2fcb183c77a",
+    "name": "tmpBuildHttpTrigger",
+    "func": "const now = new Date();\n\nconst runMsg = RED.util.cloneMessage(msg);\nrunMsg.trigger = {\n  source: \"http-temp\",\n  requested_at: now.toISOString(),\n  force_run: true\n};\n\nconst resMsg = RED.util.cloneMessage(msg);\nresMsg.statusCode = 202;\nresMsg.headers = {\n  \"content-type\": \"application/json\"\n};\nresMsg.payload = {\n  accepted: true,\n  trigger_source: \"http-temp\",\n  requested_at: now.toISOString()\n};\n\nreturn [runMsg, resMsg];",
+    "outputs": 2,
+    "timeout": "5",
+    "noerr": 0,
+    "initialize": "",
+    "finalize": "",
+    "libs": [],
+    "x": 380,
+    "y": 120,
+    "wires": [
+      [
+        "5395038cf9712862"
+      ],
+      [
+        "f7e6d5c4b3a29180"
+      ]
+    ]
+  },
+  {
+    "id": "f7e6d5c4b3a29180",
+    "type": "http response",
+    "z": "837cf2fcb183c77a",
+    "name": "tmpHttpTriggerResponse",
+    "statusCode": "",
+    "headers": {},
+    "x": 660,
+    "y": 180,
+    "wires": []
+  }
+]
